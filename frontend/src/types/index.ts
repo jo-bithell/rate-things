@@ -28,6 +28,8 @@ export interface Topic {
   createdAt: string
   updatedAt: string
   sharedWith: SharedUser[]
+  /** Whether the signed-in user has favorited this topic. */
+  isFavorite: boolean
 }
 
 export interface Rating {

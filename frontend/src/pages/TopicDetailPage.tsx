@@ -7,6 +7,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ImageUploader from '../components/ImageUploader'
 import ImagePicker from '../components/ImagePicker'
+import FavoriteButton from '../components/FavoriteButton'
 import FriendPicker from '../components/FriendPicker'
 import EntityPicker from '../components/EntityPicker'
 
@@ -257,7 +258,7 @@ export default function TopicDetailPage() {
 
       <div className="flex items-start justify-between mt-3 gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center flex-wrap gap-2">
             <h1 className="text-2xl font-display font-bold">{topic.name}</h1>
             {topic.isPrivate ? (
               <span className="pill-tag shrink-0">🔒 Private</span>
@@ -272,12 +273,21 @@ export default function TopicDetailPage() {
             </p>
           )}
         </div>
-        {canManage && (
-          <div className="text-sm shrink-0 flex gap-3">
-            <button onClick={() => setEditingTopic((v) => !v)} className="btn-link">{editingTopic ? 'Cancel' : 'Edit'}</button>
-            <button onClick={handleDeleteTopic} className="btn-danger-link">Delete</button>
-          </div>
-        )}
+        <div className="text-sm shrink-0 flex items-center gap-3">
+          <FavoriteButton
+            topicId={topic.id}
+            topicName={topic.name}
+            isFavorite={topic.isFavorite}
+            onChange={(isFavorite) => setTopic((prev) => prev && { ...prev, isFavorite })}
+            onError={setError}
+          />
+          {canManage && (
+            <>
+              <button onClick={() => setEditingTopic((v) => !v)} className="btn-link">{editingTopic ? 'Cancel' : 'Edit'}</button>
+              <button onClick={handleDeleteTopic} className="btn-danger-link">Delete</button>
+            </>
+          )}
+        </div>
       </div>
 
       {editingTopic && (

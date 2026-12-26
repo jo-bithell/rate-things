@@ -19,5 +19,9 @@ public class UserDocument
     // explicitly sets this false for new signups.
     public bool IsApproved { get; set; } = true;
 
+    // Private to this user - never exposed through any endpoint that returns other users.
+    // May hold ids of topics since deleted or no longer visible; those simply never match.
+    public List<string> FavoriteTopicIds { get; set; } = new();
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

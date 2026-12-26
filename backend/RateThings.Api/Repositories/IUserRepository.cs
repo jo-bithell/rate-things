@@ -11,5 +11,9 @@ public interface IUserRepository
     Task<bool> AnyAdminExistsAsync();
     Task<UserDocument> CreateAsync(UserDocument user);
     Task<UserDocument> UpdateAsync(UserDocument user);
+
+    /// <summary>Adds or removes one favorite topic. Returns false if the user doesn't exist.</summary>
+    Task<bool> SetFavoriteTopicAsync(string userId, string topicId, bool isFavorite);
+
     Task DeleteAsync(string id);
 }
