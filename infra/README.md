@@ -36,7 +36,7 @@ infra/scripts/add-flex-api.sh dev   # previews again, checks it, asks, then appl
 ```
 
 `add-flex-api.sh` stops unless the plan only creates the Flex plan, its Function
-App, a `deployments` storage container and a Key Vault access policy. Resources
+App, a `flex-deployments` storage container and a Key Vault access policy. Resources
 that exist but are missing from the state file are taken over as they are.
 It ends by printing the two values that step 3 needs.
 

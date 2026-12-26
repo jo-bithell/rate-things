@@ -46,7 +46,7 @@ resource "azurerm_application_insights" "this" {
 # force the paid Static Web Apps tier.
 
 resource "azurerm_storage_container" "deployments" {
-  name                  = "deployments"
+  name                  = "flex-deployments" # dev already has an unrelated "deployments"
   storage_account_id    = azurerm_storage_account.this.id
   container_access_type = "private"
 }
