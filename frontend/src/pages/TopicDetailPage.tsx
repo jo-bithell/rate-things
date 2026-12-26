@@ -10,6 +10,8 @@ import ImagePicker from '../components/ImagePicker'
 import FavoriteButton from '../components/FavoriteButton'
 import FriendPicker from '../components/FriendPicker'
 import EntityPicker from '../components/EntityPicker'
+import TagFilter from '../components/TagFilter'
+import { toggleTag } from '../utils/tags'
 
 type Tab = 'entities' | 'lists'
 type EntitySortBy = 'updatedAt' | 'name' | 'score'
@@ -114,8 +116,8 @@ export default function TopicDetailPage() {
     loadEntities(search, activeTags)
   }
 
-  const toggleTag = (tag: string) => {
-    const next = activeTags.includes(tag) ? activeTags.filter((t) => t !== tag) : [...activeTags, tag]
+  const handleToggleTag = (tag: string) => {
+    const next = toggleTag(activeTags, tag)
     setActiveTags(next)
     loadEntities(search, next)
   }
@@ -412,19 +414,7 @@ export default function TopicDetailPage() {
             />
           </form>
 
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-4">
-              {tags.map((tag) => (
-                <button
-                  key={tag}
-                  onClick={() => toggleTag(tag)}
-                  className={`pill ${activeTags.includes(tag) ? 'bg-fuchsia-500 text-white' : 'bg-white text-stone-600 hover:bg-amber-100'}`}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
-          )}
+          <TagFilter tags={tags} activeTags={activeTags} onToggle={handleToggleTag} className="mb-4" />
 
           <div className="flex flex-wrap items-center gap-4 mb-4">
             <label className="flex items-center gap-2 text-sm font-semibold text-stone-700">

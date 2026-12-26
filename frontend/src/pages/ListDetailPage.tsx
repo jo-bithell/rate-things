@@ -22,6 +22,8 @@ import { useAuth } from '../auth/AuthContext'
 import type { Entity, ListEntry, ListSummary } from '../types'
 import ErrorBanner from '../components/ErrorBanner'
 import LoadingSpinner from '../components/LoadingSpinner'
+import TagFilter from '../components/TagFilter'
+import { distinctTags, matchesTags, toggleTag } from '../utils/tags'
 
 const PAGE_SIZE = 20
 
@@ -99,6 +101,7 @@ export default function ListDetailPage() {
   const [reordering, setReordering] = useState(false)
 
   const [addSearch, setAddSearch] = useState('')
+  const [addTags, setAddTags] = useState<string[]>([])
   const [addVisibleCount, setAddVisibleCount] = useState(PAGE_SIZE)
 
   const load = async () => {
@@ -141,12 +144,14 @@ export default function ListDetailPage() {
   )
 
   const persistOrder = async (entityIds: string[]) => {
-    if (!listId || reordering) return
+    if (!listId || reordering) return false
     setReordering(true)
     try {
       setList(await api.replaceListEntries(listId, entityIds))
+      return true
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to update list.')
+      return false
     } finally {
       setReordering(false)
     }
@@ -209,8 +214,20 @@ export default function ListDetailPage() {
   const candidateEntities = Object.values(entitiesById)
     .filter((e) => !orderedEntries.some((entry) => entry.entityId === e.id))
     .filter((e) => e.name.toLowerCase().includes(addSearch.toLowerCase()))
+    .filter((e) => matchesTags(e, addTags))
   const visibleCandidates = candidateEntities.slice(0, addVisibleCount)
   const remainingCandidateCount = candidateEntities.length - visibleCandidates.length
+
+  // Adds every match, including those not yet revealed by "Load more".
+  const addAllCandidates = async () => {
+    const count = candidateEntities.length
+    if (remainingCandidateCount > 0 && !confirm(`Add all ${count} matching entities to "${list.name}"?`)) return
+    const added = await persistOrder([...orderedEntries.map((e) => e.entityId), ...candidateEntities.map((e) => e.id)])
+    if (added) {
+      setAddSearch('')
+      setAddTags([])
+    }
+  }
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-6 pb-20 sm:pb-6">
@@ -279,12 +296,26 @@ export default function ListDetailPage() {
             }}
             className="input-field mb-2"
           />
+          <TagFilter
+            tags={distinctTags(Object.values(entitiesById))}
+            activeTags={addTags}
+            onToggle={(tag) => {
+              setAddTags((prev) => toggleTag(prev, tag))
+              setAddVisibleCount(PAGE_SIZE)
+            }}
+            className="mb-3"
+          />
           {candidateEntities.length === 0 ? (
             <p className="text-sm text-stone-400">
-              {addSearch ? 'No matches.' : "Every entity in this topic is already on the list."} You can create a new entity from the topic's Entities tab.
+              {addSearch || addTags.length > 0 ? 'No matches.' : "Every entity in this topic is already on the list."} You can create a new entity from the topic's Entities tab.
             </p>
           ) : (
             <>
+              <div className="flex justify-end mb-2 text-sm">
+                <button onClick={addAllCandidates} disabled={reordering} className="btn-link disabled:opacity-50">
+                  Add all ({candidateEntities.length})
+                </button>
+              </div>
               <ul className="space-y-1">
                 {visibleCandidates.map((e) => (
                   <li key={e.id}>
@@ -294,6 +325,7 @@ export default function ListDetailPage() {
                       className="w-full text-left bg-white border-2 border-stone-300 rounded-xl px-3 py-2 hover:border-fuchsia-400 text-sm transition-colors disabled:opacity-50"
                     >
                       {e.name}
+                      {e.tags.length > 0 && <span className="block text-xs text-stone-400">{e.tags.join(', ')}</span>}
                     </button>
                   </li>
                 ))}
