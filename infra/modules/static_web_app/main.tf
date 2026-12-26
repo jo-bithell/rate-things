@@ -5,6 +5,11 @@ resource "azurerm_static_web_app" "this" {
   sku_tier            = var.sku
   sku_size            = var.sku
   tags                = var.tags
+
+  # Recorded by the GitHub deployment, not managed here.
+  lifecycle {
+    ignore_changes = [repository_branch, repository_url]
+  }
 }
 
 # Only the legacy B1 API is linked, which needs the Standard SKU. The Flex

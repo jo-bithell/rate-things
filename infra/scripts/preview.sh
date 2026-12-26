@@ -3,8 +3,8 @@
 #
 #   infra/scripts/preview.sh dev|prod
 #
-# If the environment's state file is empty but its resources exist in Azure, this
-# also writes infra/imports_<env>.tf, so that applying the preview takes over the
+# If resources exist in Azure but not in the environment's state file, this also
+# writes infra/imports_<env>.tf, so that applying the preview takes over the
 # existing resources instead of trying to create them again.
 set -euo pipefail
 
@@ -37,6 +37,20 @@ args=(-input=false "-var-file=envs/$env.tfvars" "-var=function_app_compute_locat
 
 block() { printf 'import {\n  to = %s\n  id = "%s"\n}\n\n' "$1" "$2" >>"$imports"; }
 
+# Imports any containers that exist in Azure but not in the state file.
+import_containers() {
+  local cosmos name address
+  cosmos="$(az cosmosdb list -g "$rg" --query '[0].name' -o tsv)"
+  existing_containers="$(az cosmosdb sql container list -g "$rg" -a "$cosmos" -d ratethings --query '[].name' -o tsv)"
+  for name in $existing_containers; do
+    address="module.cosmos_db.azurerm_cosmosdb_sql_container.$name"
+    case "$name" in users | topics | entities | lists | friendships) ;; *) continue ;; esac
+    if ! grep -qxF "$address" <<<"$state"; then
+      block "$address" "/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$rg/providers/Microsoft.DocumentDB/databaseAccounts/$cosmos/sqlDatabases/ratethings/containers/$name"
+    fi
+  done
+}
+
 write_imports() {
   local base="/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$rg"
   local web="$base/providers/Microsoft.Web"
@@ -50,11 +64,6 @@ write_imports() {
   block module.cosmos_db.random_string.cosmos_suffix "${cosmos##*-}"
   block module.cosmos_db.azurerm_cosmosdb_account.this "$cosmos_id"
   block module.cosmos_db.azurerm_cosmosdb_sql_database.this "$cosmos_id/sqlDatabases/ratethings"
-  for name in $(az cosmosdb sql container list -g "$rg" -a "$cosmos" -d ratethings --query '[].name' -o tsv); do
-    case "$name" in users | topics | entities | lists | friendships)
-      block "module.cosmos_db.azurerm_cosmosdb_sql_container.$name" "$cosmos_id/sqlDatabases/ratethings/containers/$name" ;;
-    esac
-  done
 
   block module.key_vault.random_string.kv_suffix "${kv##*-}"
   block module.key_vault.azurerm_key_vault.this "$kv_id"
@@ -84,10 +93,13 @@ write_imports() {
   done
 }
 
-if [ -z "$(terraform state list 2>/dev/null)" ]; then
+state="$(terraform state list 2>/dev/null || true)"
+if [ -z "$state" ]; then
   echo "[$env] The state file is empty, so importing what already exists."
   write_imports
 fi
+existing_containers=""
+import_containers
 
 plan=".terraform/$env.tfplan"
 terraform plan "${args[@]}" -out="$plan" >/dev/null
@@ -102,5 +114,7 @@ terraform show -no-color "$plan" | awk '
   show && /^ +([~+-]|-\/\+) /           { print }
 ' | sed -E 's/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/<id>/g'
 
+echo "--- database containers in Azure"
+echo $existing_containers
 echo "--- app settings on $prefix-func (names only)"
 az functionapp config appsettings list -g "$rg" -n "$prefix-func" --query '[].name' -o tsv | sort | paste -sd' '

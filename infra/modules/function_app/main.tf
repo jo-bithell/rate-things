@@ -103,6 +103,12 @@ resource "azurerm_function_app_flex_consumption" "this" {
     Jwt__Issuer                = "ratethings-api"
     Jwt__Audience              = "ratethings-client"
   }
+
+  lifecycle {
+    ignore_changes = [
+      tags["hidden-link: /app-insights-resource-id"], # set by Azure
+    ]
+  }
 }
 
 resource "azurerm_key_vault_access_policy" "flex_function_app" {
@@ -171,6 +177,10 @@ resource "azurerm_linux_function_app" "this" {
   lifecycle {
     ignore_changes = [
       app_settings["WEBSITE_RUN_FROM_PACKAGE"],
+      # Azure sets these itself: the sign-in rule comes from the Static Web Apps
+      # link and keeps this API reachable only through the site.
+      auth_settings_v2,
+      tags["hidden-link: /app-insights-resource-id"],
     ]
   }
 }
