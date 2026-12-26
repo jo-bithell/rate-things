@@ -4,6 +4,12 @@ resource "random_string" "storage_suffix" {
   length  = 6
   special = false
   upper   = false
+
+  # An imported suffix always reads as special/upper = true. Without this,
+  # Terraform would generate a new suffix and replace the resource it names.
+  lifecycle {
+    ignore_changes = [special, upper]
+  }
 }
 
 resource "azurerm_storage_account" "this" {
@@ -40,7 +46,7 @@ resource "azurerm_application_insights" "this" {
 # force the paid Static Web Apps tier.
 
 resource "azurerm_storage_container" "deployments" {
-  name                  = "deployments"
+  name                  = "flex-deployments" # dev already has an unrelated "deployments"
   storage_account_id    = azurerm_storage_account.this.id
   container_access_type = "private"
 }
@@ -96,6 +102,12 @@ resource "azurerm_function_app_flex_consumption" "this" {
     Jwt__SigningKey            = "@Microsoft.KeyVault(SecretUri=${var.jwt_signing_key_secret_uri})"
     Jwt__Issuer                = "ratethings-api"
     Jwt__Audience              = "ratethings-client"
+  }
+
+  lifecycle {
+    ignore_changes = [
+      tags["hidden-link: /app-insights-resource-id"], # set by Azure
+    ]
   }
 }
 
@@ -165,6 +177,10 @@ resource "azurerm_linux_function_app" "this" {
   lifecycle {
     ignore_changes = [
       app_settings["WEBSITE_RUN_FROM_PACKAGE"],
+      # Azure sets these itself: the sign-in rule comes from the Static Web Apps
+      # link and keeps this API reachable only through the site.
+      auth_settings_v2,
+      tags["hidden-link: /app-insights-resource-id"],
     ]
   }
 }
