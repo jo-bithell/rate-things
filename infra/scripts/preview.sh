@@ -105,7 +105,7 @@ if ! grep -q '^module\.resource_group\.' <<<"$state"; then
   if [ -n "$state" ]; then
     echo "[$env] Stopped: the state file has no resource group but does contain:" >&2
     echo "$state" >&2
-    echo "If those are all random_string suffixes, run infra/scripts/clear-leftover-suffixes.sh $env" >&2
+    echo "If those are only random_string suffixes and data lookups, run infra/scripts/clear-leftover-suffixes.sh $env" >&2
     exit 1
   fi
   echo "[$env] The state file is empty, so importing what already exists."

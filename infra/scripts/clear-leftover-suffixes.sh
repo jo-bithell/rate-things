@@ -6,7 +6,7 @@
 #   infra/scripts/clear-leftover-suffixes.sh dev|prod
 #
 # Only edits the state file, never Azure resources. Saves a backup first, and
-# refuses to run if the state holds anything other than random_string suffixes.
+# refuses to run if the state holds anything but random_string suffixes and lookups.
 # Run preview.sh for the same environment first: it sets up the working copy.
 set -euo pipefail
 
@@ -20,7 +20,8 @@ export ARM_SUBSCRIPTION_ID
 state="$(terraform state list)"
 [ -n "$state" ] || { echo "[$env] Nothing to clear."; exit 0; }
 
-if real="$(grep -vE '(^|\.)random_string\.[a-z_]+$' <<<"$state")"; then
+# Data sources ("data.") are read-only lookups that Terraform repeats on every run.
+if real="$(grep -vE '^(module\.[a-z_]+\.)*(random_string\.[a-z_]+|data\.[a-z_]+\.[a-z_]+)$' <<<"$state")"; then
   echo "[$env] Stopped: the state file tracks real resources, so nothing was cleared:" >&2
   echo "$real" >&2
   exit 1
