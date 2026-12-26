@@ -39,8 +39,12 @@ terraform init -input=false -reconfigure \
   -backend-config="key=$prefix.tfstate" >/dev/null
 
 # The B1 plan can live in a different region from everything else. Use its real one.
-region="$(az appservice plan show -g "$rg" -n "$prefix-plan" --query location -o tsv | tr -d ' ' | tr '[:upper:]' '[:lower:]')"
-args=(-input=false "-var-file=envs/$env.tfvars" "-var=function_app_compute_location=$region")
+region="$(az appservice plan show -g "$rg" -n "$prefix-plan" --query location -o tsv 2>/dev/null | tr -d ' ' | tr '[:upper:]' '[:lower:]' || true)"
+args=(-input=false "-var-file=envs/$env.tfvars")
+[ -z "$region" ] || args+=("-var=function_app_compute_location=$region")
+
+manages_legacy_api=true
+if grep -qE '^keep_legacy_api *= *false' "envs/$env.tfvars"; then manages_legacy_api=false; fi
 
 block() { printf 'import {\n  to = %s\n  id = "%s"\n}\n\n' "$1" "$2" >>"$imports"; }
 
@@ -86,6 +90,9 @@ write_imports() {
   block module.function_app.azurerm_storage_account.this "$base/providers/Microsoft.Storage/storageAccounts/$storage"
   block module.function_app.azurerm_log_analytics_workspace.this "$base/providers/Microsoft.OperationalInsights/workspaces/$prefix-law"
   block module.function_app.azurerm_application_insights.this "$base/providers/Microsoft.Insights/components/$prefix-appi"
+  block module.static_web_app.azurerm_static_web_app.this "$web/staticSites/$prefix-swa"
+
+  $manages_legacy_api || return 0
   block 'module.function_app.azurerm_service_plan.this[0]' "$web/serverFarms/$prefix-plan"
   block 'module.function_app.azurerm_linux_function_app.this[0]' "$web/sites/$prefix-func"
 
@@ -94,7 +101,6 @@ write_imports() {
     block 'module.function_app.azurerm_key_vault_access_policy.function_app[0]' "$kv_id/objectId/$principal"
   fi
 
-  block module.static_web_app.azurerm_static_web_app.this "$web/staticSites/$prefix-swa"
   for name in $(az rest --method get --url "https://management.azure.com$web/staticSites/$prefix-swa/userProvidedFunctionApps?api-version=2023-12-01" --query 'value[].name' -o tsv); do
     block 'module.static_web_app.azurerm_static_web_app_function_app_registration.this[0]' "$web/staticSites/$prefix-swa/userProvidedFunctionApps/$name"
   done
@@ -119,15 +125,18 @@ terraform plan "${args[@]}" -out="$plan" >/dev/null
 
 echo "===== $env (B1 region: $region) ====="
 # Resource names, totals, and which settings change on existing resources.
-# Subscription and object ids are masked, and Terraform hides sensitive values.
+# Subscription and object ids are masked, and so are values that may be secret.
 terraform show -no-color "$plan" | awk '
   /^  # .* (will be|must be|has moved)/ { print; show = /updated in-place|must be replaced/; next }
   /^Plan:|^No changes/                  { print; next }
   /^    }$/                             { show = 0 }
+  # App settings can hold secrets, so show their names but never their values.
+  /^ +([~+-]|-\/\+) [a-z_]+ /           { settings = /app_settings/ }
+  settings && /^ +([~+-]) +"/           { sub(/= .*/, "= <hidden>") }
   show && /^ +([~+-]|-\/\+) /           { print }
 ' | sed -E 's/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/<id>/g'
 
 echo "--- database containers in Azure"
 echo $existing_containers
 echo "--- app settings on $prefix-func (names only)"
-az functionapp config appsettings list -g "$rg" -n "$prefix-func" --query '[].name' -o tsv | sort | paste -sd' '
+az functionapp config appsettings list -g "$rg" -n "$prefix-func" --query '[].name' -o tsv 2>/dev/null | sort | paste -sd' ' || true

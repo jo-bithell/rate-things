@@ -28,21 +28,17 @@ If the site has a custom domain, add it to `infra/envs/<env>.tfvars`:
 site_origins = ["https://example.com", "https://www.example.com"]
 ```
 
-Then:
+Then, in Cloud Shell (Bash):
 
 ```sh
-terraform init -upgrade -reconfigure -backend-config=...   # same values as before
-terraform plan -var-file=envs/dev.tfvars -out=tfplan
+infra/scripts/preview.sh dev        # optional: shows the plan, changes nothing
+infra/scripts/add-flex-api.sh dev   # previews again, checks it, asks, then applies
 ```
 
-**Stop if the plan destroys or replaces anything.** It should only add the
-Flex plan, its Function App, a `deployments` storage container and a Key Vault
-access policy. Existing resources may be listed as moved to `[0]`.
-Anything else means the state doesn't match what is deployed; sort that out first.
-
-```sh
-terraform apply tfplan
-```
+`add-flex-api.sh` stops unless the plan only creates the Flex plan, its Function
+App, a `deployments` storage container and a Key Vault access policy. Resources
+that exist but are missing from the state file are taken over as they are.
+It ends by printing the two values that step 3 needs.
 
 If Azure refuses to create the Flex plan or app, stop here. The existing site is
 unaffected. Revert this change and apply to remove whatever was created.
@@ -75,6 +71,10 @@ Add to `infra/envs/<env>.tfvars`, plan and apply:
 ```hcl
 keep_legacy_api = false
 ```
+
+(Dev already has this set, because its B1 API was created outside Terraform.
+Delete `ratethings-dev-func` and `ratethings-dev-plan`, and unlink the API from
+the Static Web App, by hand instead.)
 
 The plan should destroy only the B1 plan, the old Function App, its access policy
 and the Static Web Apps link. After that apply finishes, add this and apply again:
