@@ -24,13 +24,13 @@ module "cosmos_db" {
 }
 
 module "key_vault" {
-  source                    = "./modules/key_vault"
-  name_prefix                = local.name_prefix
-  location                   = var.location
-  resource_group_name        = module.resource_group.name
-  tags                       = local.tags
-  jwt_signing_key            = var.jwt_signing_key
-  cosmos_connection_string   = module.cosmos_db.primary_sql_connection_string
+  source                   = "./modules/key_vault"
+  name_prefix              = local.name_prefix
+  location                 = var.location
+  resource_group_name      = module.resource_group.name
+  tags                     = local.tags
+  jwt_signing_key          = var.jwt_signing_key
+  cosmos_connection_string = module.cosmos_db.primary_sql_connection_string
 }
 
 module "function_app" {
@@ -43,6 +43,8 @@ module "function_app" {
   cosmos_connection_string_secret_uri = module.key_vault.cosmos_connection_string_secret_uri
   jwt_signing_key_secret_uri          = module.key_vault.jwt_signing_key_secret_uri
   key_vault_id                        = module.key_vault.id
+  allowed_origins                     = concat(["https://${module.static_web_app.default_hostname}"], var.site_origins)
+  keep_legacy_api                     = var.keep_legacy_api
 }
 
 module "static_web_app" {
@@ -51,5 +53,8 @@ module "static_web_app" {
   location            = var.location
   resource_group_name = module.resource_group.name
   tags                = local.tags
-  function_app_id     = module.function_app.function_app_id
+
+  sku                    = var.static_web_app_sku
+  link_legacy_api        = var.keep_legacy_api
+  legacy_function_app_id = module.function_app.legacy_function_app_id
 }

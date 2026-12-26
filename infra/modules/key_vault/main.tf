@@ -21,6 +21,13 @@ resource "azurerm_key_vault" "this" {
 
     secret_permissions = ["Get", "List", "Set", "Delete", "Purge", "Recover"]
   }
+
+  # The Function Apps' access is granted by separate azurerm_key_vault_access_policy
+  # resources. Without this, an apply can reset the vault to only the policy above
+  # and cut the live API off from its secrets.
+  lifecycle {
+    ignore_changes = [access_policy]
+  }
 }
 
 resource "azurerm_key_vault_secret" "jwt_signing_key" {
