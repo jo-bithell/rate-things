@@ -22,6 +22,8 @@ import { useAuth } from '../auth/AuthContext'
 import type { Entity, ListEntry, ListSummary } from '../types'
 import ErrorBanner from '../components/ErrorBanner'
 import LoadingSpinner from '../components/LoadingSpinner'
+import TagFilter from '../components/TagFilter'
+import { distinctTags, matchesTags, toggleTag } from '../utils/tags'
 
 const PAGE_SIZE = 20
 
@@ -99,6 +101,7 @@ export default function ListDetailPage() {
   const [reordering, setReordering] = useState(false)
 
   const [addSearch, setAddSearch] = useState('')
+  const [addTags, setAddTags] = useState<string[]>([])
   const [addVisibleCount, setAddVisibleCount] = useState(PAGE_SIZE)
 
   const load = async () => {
@@ -209,6 +212,7 @@ export default function ListDetailPage() {
   const candidateEntities = Object.values(entitiesById)
     .filter((e) => !orderedEntries.some((entry) => entry.entityId === e.id))
     .filter((e) => e.name.toLowerCase().includes(addSearch.toLowerCase()))
+    .filter((e) => matchesTags(e, addTags))
   const visibleCandidates = candidateEntities.slice(0, addVisibleCount)
   const remainingCandidateCount = candidateEntities.length - visibleCandidates.length
 
@@ -279,9 +283,18 @@ export default function ListDetailPage() {
             }}
             className="input-field mb-2"
           />
+          <TagFilter
+            tags={distinctTags(Object.values(entitiesById))}
+            activeTags={addTags}
+            onToggle={(tag) => {
+              setAddTags((prev) => toggleTag(prev, tag))
+              setAddVisibleCount(PAGE_SIZE)
+            }}
+            className="mb-3"
+          />
           {candidateEntities.length === 0 ? (
             <p className="text-sm text-stone-400">
-              {addSearch ? 'No matches.' : "Every entity in this topic is already on the list."} You can create a new entity from the topic's Entities tab.
+              {addSearch || addTags.length > 0 ? 'No matches.' : "Every entity in this topic is already on the list."} You can create a new entity from the topic's Entities tab.
             </p>
           ) : (
             <>
@@ -294,6 +307,7 @@ export default function ListDetailPage() {
                       className="w-full text-left bg-white border-2 border-stone-300 rounded-xl px-3 py-2 hover:border-fuchsia-400 text-sm transition-colors disabled:opacity-50"
                     >
                       {e.name}
+                      {e.tags.length > 0 && <span className="block text-xs text-stone-400">{e.tags.join(', ')}</span>}
                     </button>
                   </li>
                 ))}
