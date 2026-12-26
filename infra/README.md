@@ -4,6 +4,12 @@ Terraform for the dev and prod environments, one state file per environment.
 
 ## Switching from the B1 plan to pay-per-use
 
+**Status:** dev and prod both switched on 26 December 2026, and their B1 plans were
+removed. The steps are kept for reference and for any new environment.
+
+To see whether either environment has drifted from this config, run
+`infra/scripts/preview.sh dev` or `prod`. It changes nothing.
+
 The API used to run on an always-on B1 App Service plan because creating a Y1
 (Consumption) plan failed on this subscription. Flex Consumption (`FC1`) is a
 different plan with its own quota, so it may work where Y1 did not. The switch
