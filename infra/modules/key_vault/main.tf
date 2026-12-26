@@ -4,6 +4,12 @@ resource "random_string" "kv_suffix" {
   length  = 4
   special = false
   upper   = false
+
+  # An imported suffix always reads as special/upper = true. Without this,
+  # Terraform would generate a new suffix and replace the resource it names.
+  lifecycle {
+    ignore_changes = [special, upper]
+  }
 }
 
 resource "azurerm_key_vault" "this" {

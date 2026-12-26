@@ -10,6 +10,7 @@ infra/**/*_override.tf
 infra/**/*_override.tf.json
 infra/**/terraform.tfvars
 infra/**/*.auto.tfvars
+infra/imports_*.tf
 
 # Claude Code local settings (personal permission grants, not shared)
 .claude/settings.local.json

@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Previews what Terraform would do to an environment. Changes nothing.
+#
+#   infra/scripts/preview.sh dev|prod
+#
+# If the environment's state file is empty but its resources exist in Azure, this
+# also writes infra/imports_<env>.tf, so that applying the preview takes over the
+# existing resources instead of trying to create them again.
+set -euo pipefail
+
+env="${1:-}"
+case "$env" in dev | prod) ;; *) echo "Usage: $0 dev|prod" >&2; exit 2 ;; esac
+
+cd "$(dirname "$0")/.."
+prefix="ratethings-$env"
+rg="$prefix-rg"
+imports="imports_$env.tf"
+rm -f imports_dev.tf imports_prod.tf # never mix one environment's imports into another
+
+ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+export ARM_SUBSCRIPTION_ID
+export TF_DATA_DIR=".terraform/$env" # keeps dev and prod from sharing a backend
+
+kv="$(az keyvault list -g "$rg" --query '[0].name' -o tsv)"
+TF_VAR_jwt_signing_key="$(az keyvault secret show --vault-name "$kv" -n jwt-signing-key --query value -o tsv)"
+export TF_VAR_jwt_signing_key
+[ -n "$TF_VAR_jwt_signing_key" ] || { echo "Could not read the JWT signing key from $kv" >&2; exit 1; }
+
+state_sa="$(az storage account list -g ratethings-tfstate-rg --query '[0].name' -o tsv)"
+terraform init -input=false -reconfigure \
+  -backend-config="storage_account_name=$state_sa" \
+  -backend-config="key=$prefix.tfstate" >/dev/null
+
+# The B1 plan can live in a different region from everything else. Use its real one.
+region="$(az appservice plan show -g "$rg" -n "$prefix-plan" --query location -o tsv | tr -d ' ' | tr '[:upper:]' '[:lower:]')"
+args=(-input=false "-var-file=envs/$env.tfvars" "-var=function_app_compute_location=$region")
+
+block() { printf 'import {\n  to = %s\n  id = "%s"\n}\n\n' "$1" "$2" >>"$imports"; }
+
+write_imports() {
+  local base="/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/$rg"
+  local web="$base/providers/Microsoft.Web"
+  local cosmos storage principal name kv_id="$base/providers/Microsoft.KeyVault/vaults/$kv"
+  cosmos="$(az cosmosdb list -g "$rg" --query '[0].name' -o tsv)"
+  storage="$(az storage account list -g "$rg" --query "[?starts_with(name, '${prefix//-/}fn')].name | [0]" -o tsv)"
+  local cosmos_id="$base/providers/Microsoft.DocumentDB/databaseAccounts/$cosmos"
+
+  block module.resource_group.azurerm_resource_group.this "$base"
+
+  block module.cosmos_db.random_string.cosmos_suffix "${cosmos##*-}"
+  block module.cosmos_db.azurerm_cosmosdb_account.this "$cosmos_id"
+  block module.cosmos_db.azurerm_cosmosdb_sql_database.this "$cosmos_id/sqlDatabases/ratethings"
+  for name in $(az cosmosdb sql container list -g "$rg" -a "$cosmos" -d ratethings --query '[].name' -o tsv); do
+    case "$name" in users | topics | entities | lists | friendships)
+      block "module.cosmos_db.azurerm_cosmosdb_sql_container.$name" "$cosmos_id/sqlDatabases/ratethings/containers/$name" ;;
+    esac
+  done
+
+  block module.key_vault.random_string.kv_suffix "${kv##*-}"
+  block module.key_vault.azurerm_key_vault.this "$kv_id"
+  block module.key_vault.azurerm_key_vault_secret.jwt_signing_key \
+    "$(az keyvault secret show --vault-name "$kv" -n jwt-signing-key --query id -o tsv)"
+  name="$(az keyvault secret list --vault-name "$kv" --query "[?name=='cosmos-connection-string'].name" -o tsv)"
+  if [ -n "$name" ]; then
+    block module.key_vault.azurerm_key_vault_secret.cosmos_connection_string \
+      "$(az keyvault secret show --vault-name "$kv" -n "$name" --query id -o tsv)"
+  fi
+
+  block module.function_app.random_string.storage_suffix "${storage#"${prefix//-/}fn"}"
+  block module.function_app.azurerm_storage_account.this "$base/providers/Microsoft.Storage/storageAccounts/$storage"
+  block module.function_app.azurerm_log_analytics_workspace.this "$base/providers/Microsoft.OperationalInsights/workspaces/$prefix-law"
+  block module.function_app.azurerm_application_insights.this "$base/providers/Microsoft.Insights/components/$prefix-appi"
+  block 'module.function_app.azurerm_service_plan.this[0]' "$web/serverFarms/$prefix-plan"
+  block 'module.function_app.azurerm_linux_function_app.this[0]' "$web/sites/$prefix-func"
+
+  principal="$(az functionapp identity show -g "$rg" -n "$prefix-func" --query principalId -o tsv)"
+  if [ -n "$principal" ] && [ -n "$(az keyvault show -n "$kv" --query "properties.accessPolicies[?objectId=='$principal'].objectId" -o tsv)" ]; then
+    block 'module.function_app.azurerm_key_vault_access_policy.function_app[0]' "$kv_id/objectId/$principal"
+  fi
+
+  block module.static_web_app.azurerm_static_web_app.this "$web/staticSites/$prefix-swa"
+  for name in $(az rest --method get --url "https://management.azure.com$web/staticSites/$prefix-swa/userProvidedFunctionApps?api-version=2023-12-01" --query 'value[].name' -o tsv); do
+    block 'module.static_web_app.azurerm_static_web_app_function_app_registration.this[0]' "$web/staticSites/$prefix-swa/userProvidedFunctionApps/$name"
+  done
+}
+
+if [ -z "$(terraform state list 2>/dev/null)" ]; then
+  echo "[$env] The state file is empty, so importing what already exists."
+  write_imports
+fi
+
+plan=".terraform/$env.tfplan"
+terraform plan "${args[@]}" -out="$plan" >/dev/null
+
+echo "===== $env (B1 region: $region) ====="
+# Resource names, totals, and which settings change on existing resources.
+# Subscription and object ids are masked, and Terraform hides sensitive values.
+terraform show -no-color "$plan" | awk '
+  /^  # .* (will be|must be|has moved)/ { print; show = /updated in-place|must be replaced/; next }
+  /^Plan:|^No changes/                  { print; next }
+  /^    }$/                             { show = 0 }
+  show && /^ +([~+-]|-\/\+) /           { print }
+' | sed -E 's/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/<id>/g'
+
+echo "--- app settings on $prefix-func (names only)"
+az functionapp config appsettings list -g "$rg" -n "$prefix-func" --query '[].name' -o tsv | sort | paste -sd' '
