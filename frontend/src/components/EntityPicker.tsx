@@ -3,6 +3,8 @@ import { api, ApiError } from '../api/client'
 import type { Entity } from '../types'
 import ErrorBanner from './ErrorBanner'
 import LoadingSpinner from './LoadingSpinner'
+import TagFilter from './TagFilter'
+import { distinctTags, matchesTags, toggleTag } from '../utils/tags'
 
 export default function EntityPicker({
   topicId,
@@ -15,6 +17,7 @@ export default function EntityPicker({
 }) {
   const [entities, setEntities] = useState<Entity[]>([])
   const [search, setSearch] = useState('')
+  const [activeTags, setActiveTags] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -30,7 +33,20 @@ export default function EntityPicker({
     onChange(selectedIds.includes(entityId) ? selectedIds.filter((id) => id !== entityId) : [...selectedIds, entityId])
   }
 
-  const visibleEntities = entities.filter((e) => e.name.toLowerCase().includes(search.toLowerCase()))
+  const visibleEntities = entities.filter(
+    (e) => e.name.toLowerCase().includes(search.toLowerCase()) && matchesTags(e, activeTags),
+  )
+
+  const visibleIds = visibleEntities.map((e) => e.id)
+  const allVisibleSelected = visibleIds.every((id) => selectedIds.includes(id))
+
+  const toggleAllVisible = () => {
+    onChange(
+      allVisibleSelected
+        ? selectedIds.filter((id) => !visibleIds.includes(id))
+        : [...selectedIds, ...visibleIds.filter((id) => !selectedIds.includes(id))],
+    )
+  }
 
   if (loading) return <LoadingSpinner />
 
@@ -47,6 +63,20 @@ export default function EntityPicker({
             onChange={(e) => setSearch(e.target.value)}
             className="input-field mb-2"
           />
+          <TagFilter
+            tags={distinctTags(entities)}
+            activeTags={activeTags}
+            onToggle={(tag) => setActiveTags((prev) => toggleTag(prev, tag))}
+            className="mb-3"
+          />
+          {visibleEntities.length > 0 && (
+            <div className="flex items-center justify-between mb-2 text-sm">
+              <span className="text-stone-500">{selectedIds.length} selected</span>
+              <button type="button" onClick={toggleAllVisible} className="btn-link">
+                {allVisibleSelected ? 'Remove all' : 'Add all'} ({visibleEntities.length})
+              </button>
+            </div>
+          )}
           <ul className="space-y-2 max-h-64 overflow-y-auto">
             {visibleEntities.length === 0 ? (
               <li className="text-sm text-stone-400">No matches.</li>
@@ -57,7 +87,10 @@ export default function EntityPicker({
                     {e.imageUrl && (
                       <img src={e.imageUrl} alt="" className="w-8 h-8 rounded-lg border-2 border-stone-900 object-cover shrink-0" />
                     )}
-                    <span className="font-semibold text-sm truncate">{e.name}</span>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm truncate">{e.name}</div>
+                      {e.tags.length > 0 && <div className="text-xs text-stone-400 truncate">{e.tags.join(', ')}</div>}
+                    </div>
                   </div>
                   <input
                     type="checkbox"
