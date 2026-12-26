@@ -4,22 +4,29 @@
 #   infra/scripts/preview.sh dev|prod
 #
 # If resources exist in Azure but not in the environment's state file, this also
-# writes infra/imports_<env>.tf, so that applying the preview takes over the
-# existing resources instead of trying to create them again.
+# writes import blocks, so that applying the preview takes over the existing
+# resources instead of trying to create them again.
+#
+# Each environment is previewed in its own copy of the config, infra/.work/<env>,
+# so dev and prod can't mix, even if both are previewed at the same time.
 set -euo pipefail
 
 env="${1:-}"
 case "$env" in dev | prod) ;; *) echo "Usage: $0 dev|prod" >&2; exit 2 ;; esac
 
 cd "$(dirname "$0")/.."
+work=".work/$env"
+mkdir -p "$work"
+rm -rf "$work"/*.tf "$work/modules" "$work/envs"
+rm -f imports_dev.tf imports_prod.tf # left behind by an earlier version of this script
+cp -R ./*.tf modules envs "$work/"
+cd "$work"
 prefix="ratethings-$env"
 rg="$prefix-rg"
-imports="imports_$env.tf"
-rm -f imports_dev.tf imports_prod.tf # never mix one environment's imports into another
+imports="imports.tf"
 
 ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
 export ARM_SUBSCRIPTION_ID
-export TF_DATA_DIR=".terraform/$env" # keeps dev and prod from sharing a backend
 
 kv="$(az keyvault list -g "$rg" --query '[0].name' -o tsv)"
 TF_VAR_jwt_signing_key="$(az keyvault secret show --vault-name "$kv" -n jwt-signing-key --query value -o tsv)"
@@ -101,7 +108,7 @@ fi
 existing_containers=""
 import_containers
 
-plan=".terraform/$env.tfplan"
+plan="$env.tfplan"
 terraform plan "${args[@]}" -out="$plan" >/dev/null
 
 echo "===== $env (B1 region: $region) ====="
