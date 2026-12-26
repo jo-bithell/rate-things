@@ -60,11 +60,9 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      # The Function App is a "bring your own backend" linked to the Static Web
-      # App via Terraform (azurerm_static_web_app_function_app_registration), so
-      # it's deployed directly here rather than through the SWA action's own
-      # api_location/managed-Functions path, which is a different, incompatible
-      # deployment model.
+      # The API is its own Function App, so it's deployed directly here rather
+      # than through the SWA action's api_location/managed-Functions path, which
+      # is a different, incompatible deployment model.
       - name: Deploy API to Function App
         uses: Azure/functions-action@v1
         with:
@@ -73,6 +71,10 @@ jobs:
 
       - name: Deploy frontend to Azure Static Web Apps
         uses: Azure/static-web-apps-deploy@v1
+        env:
+          # Baked into the build. While unset, the site calls /api on its own
+          # domain, which only works with the legacy linked API.
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}

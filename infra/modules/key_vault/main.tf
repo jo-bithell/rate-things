@@ -4,6 +4,12 @@ resource "random_string" "kv_suffix" {
   length  = 4
   special = false
   upper   = false
+
+  # An imported suffix always reads as special/upper = true. Without this,
+  # Terraform would generate a new suffix and replace the resource it names.
+  lifecycle {
+    ignore_changes = [special, upper]
+  }
 }
 
 resource "azurerm_key_vault" "this" {
@@ -20,6 +26,13 @@ resource "azurerm_key_vault" "this" {
     object_id = data.azurerm_client_config.current.object_id
 
     secret_permissions = ["Get", "List", "Set", "Delete", "Purge", "Recover"]
+  }
+
+  # The Function Apps' access is granted by separate azurerm_key_vault_access_policy
+  # resources. Without this, an apply can reset the vault to only the policy above
+  # and cut the live API off from its secrets.
+  lifecycle {
+    ignore_changes = [access_policy]
   }
 }
 

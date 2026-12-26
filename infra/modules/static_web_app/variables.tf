@@ -15,6 +15,15 @@ variable "tags" {
   default = {}
 }
 
-variable "function_app_id" {
+variable "sku" {
   type = string
+}
+
+variable "link_legacy_api" {
+  type = bool
+}
+
+variable "legacy_function_app_id" {
+  type    = string
+  default = null
 }
