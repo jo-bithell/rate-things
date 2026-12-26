@@ -37,6 +37,17 @@ export default function EntityPicker({
     (e) => e.name.toLowerCase().includes(search.toLowerCase()) && matchesTags(e, activeTags),
   )
 
+  const visibleIds = visibleEntities.map((e) => e.id)
+  const allVisibleSelected = visibleIds.every((id) => selectedIds.includes(id))
+
+  const toggleAllVisible = () => {
+    onChange(
+      allVisibleSelected
+        ? selectedIds.filter((id) => !visibleIds.includes(id))
+        : [...selectedIds, ...visibleIds.filter((id) => !selectedIds.includes(id))],
+    )
+  }
+
   if (loading) return <LoadingSpinner />
 
   return (
@@ -58,6 +69,14 @@ export default function EntityPicker({
             onToggle={(tag) => setActiveTags((prev) => toggleTag(prev, tag))}
             className="mb-3"
           />
+          {visibleEntities.length > 0 && (
+            <div className="flex items-center justify-between mb-2 text-sm">
+              <span className="text-stone-500">{selectedIds.length} selected</span>
+              <button type="button" onClick={toggleAllVisible} className="btn-link">
+                {allVisibleSelected ? 'Remove all' : 'Add all'} ({visibleEntities.length})
+              </button>
+            </div>
+          )}
           <ul className="space-y-2 max-h-64 overflow-y-auto">
             {visibleEntities.length === 0 ? (
               <li className="text-sm text-stone-400">No matches.</li>
