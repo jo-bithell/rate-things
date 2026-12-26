@@ -8,3 +8,6 @@ function_app_compute_location = "eastus"
 # Both forms are listed so the site keeps working even if the bare domain ever
 # stops redirecting to www.
 site_origins = ["https://www.ratethings.uk", "https://ratethings.uk"]
+# The site uses the pay-per-use API, so the B1 one and the paid tier it needed go.
+keep_legacy_api    = false
+static_web_app_sku = "Free"
