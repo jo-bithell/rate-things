@@ -101,7 +101,13 @@ write_imports() {
 }
 
 state="$(terraform state list 2>/dev/null || true)"
-if [ -z "$state" ]; then
+if ! grep -q '^module\.resource_group\.' <<<"$state"; then
+  if [ -n "$state" ]; then
+    echo "[$env] Stopped: the state file has no resource group but does contain:" >&2
+    echo "$state" >&2
+    echo "If those are all random_string suffixes, run infra/scripts/clear-leftover-suffixes.sh $env" >&2
+    exit 1
+  fi
   echo "[$env] The state file is empty, so importing what already exists."
   write_imports
 fi
