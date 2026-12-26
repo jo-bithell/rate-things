@@ -6,6 +6,7 @@ import type { Topic } from '../types'
 import ErrorBanner from '../components/ErrorBanner'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ImagePicker from '../components/ImagePicker'
+import FavoriteButton from '../components/FavoriteButton'
 import FriendPicker from '../components/FriendPicker'
 
 type SortBy = 'updatedAt' | 'name'
@@ -33,6 +34,7 @@ export default function TopicsPage() {
     setLoading(true)
     try {
       setTopics(await api.getTopics(search))
+      setVisibleCount(PAGE_SIZE)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load topics.')
     } finally {
@@ -46,19 +48,25 @@ export default function TopicsPage() {
 
   const filteredSortedTopics = useMemo(() => {
     const filtered = createdByMeOnly ? topics.filter((t) => t.createdBy === user?.id) : topics
-    return [...filtered].sort((a, b) =>
-      sortBy === 'name'
+    // Favorites first, then the chosen sort within each group.
+    return [...filtered].sort((a, b) => {
+      if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1
+      return sortBy === 'name'
         ? a.name.localeCompare(b.name)
-        : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    )
+        : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    })
   }, [topics, sortBy, createdByMeOnly, user?.id])
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
-  }, [topics, sortBy, createdByMeOnly])
+  }, [sortBy, createdByMeOnly])
 
   const visibleTopics = filteredSortedTopics.slice(0, visibleCount)
   const remainingCount = filteredSortedTopics.length - visibleTopics.length
+
+  const setFavorite = (id: string, isFavorite: boolean) => {
+    setTopics((prev) => prev.map((t) => (t.id === id ? { ...t, isFavorite } : t)))
+  }
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()
@@ -188,19 +196,31 @@ export default function TopicsPage() {
         <ul className="space-y-3">
           {visibleTopics.map((t) => (
             <li key={t.id}>
-              <Link to={`/topics/${t.id}`} className="card-link flex items-center gap-3">
+              <div className="card-link relative isolate flex items-center gap-3">
                 {t.imageUrl && (
                   <img src={t.imageUrl} alt="" className="w-12 h-12 rounded-xl border-2 border-stone-900 object-cover shrink-0" />
                 )}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <div className="font-bold truncate">{t.name}</div>
+                    {/* The link's ::after covers the whole card, so the star can sit beside it rather than inside it. */}
+                    <Link to={`/topics/${t.id}`} className="font-bold truncate after:absolute after:inset-0 after:rounded-2xl">
+                      {t.name}
+                    </Link>
                     {t.isPrivate && <span className="pill-tag shrink-0">🔒 Private</span>}
                   </div>
                   {t.description && <div className="text-sm text-stone-500">{t.description}</div>}
                   <div className="text-xs text-stone-400 mt-1">Started by {t.createdByName}</div>
                 </div>
-              </Link>
+                <div className="relative z-10 shrink-0">
+                  <FavoriteButton
+                    topicId={t.id}
+                    topicName={t.name}
+                    isFavorite={t.isFavorite}
+                    onChange={(isFavorite) => setFavorite(t.id, isFavorite)}
+                    onError={setError}
+                  />
+                </div>
+              </div>
             </li>
           ))}
         </ul>

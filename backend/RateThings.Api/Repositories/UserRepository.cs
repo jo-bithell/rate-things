@@ -97,6 +97,37 @@ public class UserRepository : IUserRepository
         return response.Resource;
     }
 
+    public async Task<bool> SetFavoriteTopicAsync(string userId, string topicId, bool isFavorite)
+    {
+        const int maxAttempts = 5;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var current = await _container.ReadItemAsync<UserDocument>(userId, new PartitionKey(userId));
+                var user = current.Resource;
+                if (user.FavoriteTopicIds.Contains(topicId) == isFavorite) return true;
+
+                if (isFavorite) user.FavoriteTopicIds.Add(topicId);
+                else user.FavoriteTopicIds.RemoveAll(id => id == topicId);
+
+                // Only write if nobody else has since we read - otherwise starring two topics
+                // in quick succession could silently drop one of them.
+                await _container.ReplaceItemAsync(user, userId, new PartitionKey(userId),
+                    new ItemRequestOptions { IfMatchEtag = current.ETag });
+                return true;
+            }
+            catch (CosmosException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return false;
+            }
+            catch (CosmosException ex) when (ex.StatusCode == System.Net.HttpStatusCode.PreconditionFailed && attempt < maxAttempts)
+            {
+                // Lost the race - re-read and try again.
+            }
+        }
+    }
+
     public Task DeleteAsync(string id) =>
         _container.DeleteItemAsync<UserDocument>(id, new PartitionKey(id));
 }
