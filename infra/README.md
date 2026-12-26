@@ -4,6 +4,12 @@ Terraform for the dev and prod environments, one state file per environment.
 
 ## Switching from the B1 plan to pay-per-use
 
+**Status:** dev and prod both switched on 26 December 2026, and their B1 plans were
+removed. The steps are kept for reference and for any new environment.
+
+To see whether either environment has drifted from this config, run
+`infra/scripts/preview.sh dev` or `prod`. It changes nothing.
+
 The API used to run on an always-on B1 App Service plan because creating a Y1
 (Consumption) plan failed on this subscription. Flex Consumption (`FC1`) is a
 different plan with its own quota, so it may work where Y1 did not. The switch
@@ -66,24 +72,18 @@ workflow again. Both APIs use the same database and images, so no data moves.
 This is where the saving happens. Leave it a few days after step 3. Rolling back
 after this means creating the B1 plan again.
 
-Add to `infra/envs/<env>.tfvars`, plan and apply:
+`keep_legacy_api = false` and `static_web_app_sku = "Free"` must be set in
+`infra/envs/<env>.tfvars`. Then:
 
-```hcl
-keep_legacy_api = false
+```sh
+infra/scripts/remove-old-api.sh dev
 ```
 
-(Dev already has this set, because its B1 API was created outside Terraform.
-Delete `ratethings-dev-func` and `ratethings-dev-plan`, and unlink the API from
-the Static Web App, by hand instead.)
+It checks that the published site really uses the new API, asks, removes the B1
+plan, the old Function App and the link, and only then moves the site to the Free
+tier, because that tier can't have a linked API. It stops if Terraform wants to do
+anything else, and it can be run again if it stops part-way.
 
-The plan should destroy only the B1 plan, the old Function App, its access policy
-and the Static Web Apps link. After that apply finishes, add this and apply again:
-
-```hcl
-static_web_app_sku = "Free"
-```
-
-These must be two separate applies, because the Free tier can't have a linked API.
 The Free tier allows two custom domains per site and has no SLA.
 
 ## Keeping the bill down

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Previews what Terraform would do to an environment. Changes nothing.
 #
-#   infra/scripts/preview.sh dev|prod
+#   infra/scripts/preview.sh dev|prod [extra terraform plan options]
 #
 # If resources exist in Azure but not in the environment's state file, this also
 # writes import blocks, so that applying the preview takes over the existing
@@ -13,6 +13,7 @@ set -euo pipefail
 
 env="${1:-}"
 case "$env" in dev | prod) ;; *) echo "Usage: $0 dev|prod" >&2; exit 2 ;; esac
+shift
 
 cd "$(dirname "$0")/.."
 work=".work/$env"
@@ -42,6 +43,7 @@ terraform init -input=false -reconfigure \
 region="$(az appservice plan show -g "$rg" -n "$prefix-plan" --query location -o tsv 2>/dev/null | tr -d ' ' | tr '[:upper:]' '[:lower:]' || true)"
 args=(-input=false "-var-file=envs/$env.tfvars")
 [ -z "$region" ] || args+=("-var=function_app_compute_location=$region")
+args+=("$@")
 
 manages_legacy_api=true
 if grep -qE '^keep_legacy_api *= *false' "envs/$env.tfvars"; then manages_legacy_api=false; fi
