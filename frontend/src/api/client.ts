@@ -121,6 +121,9 @@ export const api = {
 
   deleteTopic: (id: string) => request<void>(`/topics/${id}`, { method: 'DELETE' }),
 
+  setTopicFavorite: (id: string, isFavorite: boolean) =>
+    request<void>(`/topics/${id}/favorite`, { method: isFavorite ? 'PUT' : 'DELETE' }),
+
   uploadTopicImage: (id: string, file: File) => {
     const form = new FormData()
     form.append('image', file)
