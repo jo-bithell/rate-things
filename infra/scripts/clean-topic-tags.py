@@ -111,7 +111,7 @@ class Cosmos:
             "PATCH", "entities", entity["id"],
             {"operations": [{"op": "set", "path": "/tags", "value": tags}]},
             {
-                "Content-Type": "application/json_patch+json",
+                "Content-Type": "application/json-patch+json",
                 "x-ms-documentdb-partitionkey": json.dumps([entity["topicId"]]),
                 "If-Match": entity["_etag"],
             },
