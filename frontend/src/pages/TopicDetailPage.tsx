@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import type { Entity, ListSummary, Topic } from '../types'
+import DescriptionInput from '../components/DescriptionInput'
 import ErrorBanner from '../components/ErrorBanner'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ImageUploader from '../components/ImageUploader'
@@ -259,7 +260,7 @@ export default function TopicDetailPage() {
       )}
 
       <div className="flex items-start justify-between mt-3 gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center flex-wrap gap-2">
             <h1 className="text-2xl font-display font-bold">{topic.name}</h1>
             {topic.isPrivate ? (
@@ -268,7 +269,7 @@ export default function TopicDetailPage() {
               <span className="pill-tag shrink-0">👥 Shared to all friends</span>
             )}
           </div>
-          {topic.description && <p className="text-stone-500 text-sm mt-1">{topic.description}</p>}
+          {topic.description && <p className="text-stone-500 text-sm mt-1 whitespace-pre-wrap break-words">{topic.description}</p>}
           {topic.isPrivate && topic.sharedWith.length > 0 && (
             <p className="text-xs text-stone-400 mt-1">
               Shared with {topic.sharedWith.map((u) => u.displayName).join(', ')}
@@ -304,7 +305,7 @@ export default function TopicDetailPage() {
             />
           )}
           <input value={editTopicName} onChange={(e) => setEditTopicName(e.target.value)} className="input-field" />
-          <input value={editTopicDescription} onChange={(e) => setEditTopicDescription(e.target.value)} placeholder="Description" className="input-field" />
+          <DescriptionInput value={editTopicDescription} onChange={setEditTopicDescription} />
           <div>
             <label className="flex items-center gap-2 text-sm font-semibold text-stone-700">
               <input
@@ -383,12 +384,7 @@ export default function TopicDetailPage() {
                 onChange={(e) => setNewEntityName(e.target.value)}
                 className="input-field"
               />
-              <input
-                placeholder="Description (optional)"
-                value={newEntityDescription}
-                onChange={(e) => setNewEntityDescription(e.target.value)}
-                className="input-field"
-              />
+              <DescriptionInput value={newEntityDescription} onChange={setNewEntityDescription} placeholder="Description (optional)" />
               <input
                 placeholder="Tags, comma separated (e.g. sci-fi, thriller)"
                 value={newEntityTags}
