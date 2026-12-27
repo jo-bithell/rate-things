@@ -20,6 +20,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { api, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import type { Entity, ListEntry, ListSummary } from '../types'
+import DescriptionInput from '../components/DescriptionInput'
 import ErrorBanner from '../components/ErrorBanner'
 import LoadingSpinner from '../components/LoadingSpinner'
 import TagFilter from '../components/TagFilter'
@@ -236,9 +237,9 @@ export default function ListDetailPage() {
       <ErrorBanner message={error} />
 
       <div className="flex items-start justify-between mt-2 gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-display font-bold">{list.name}</h1>
-          {list.description && <p className="text-stone-500 text-sm mt-1">{list.description}</p>}
+          {list.description && <p className="text-stone-500 text-sm mt-1 whitespace-pre-wrap break-words">{list.description}</p>}
           <div className="text-xs text-stone-400 mt-1">by {list.ownerName}</div>
         </div>
         {canManage && (
@@ -254,7 +255,7 @@ export default function ListDetailPage() {
       {editing && (
         <form onSubmit={handleEdit} className="card mt-3 space-y-3">
           <input value={editName} onChange={(e) => setEditName(e.target.value)} className="input-field" />
-          <input value={editDescription} onChange={(e) => setEditDescription(e.target.value)} placeholder="Description" className="input-field" />
+          <DescriptionInput value={editDescription} onChange={setEditDescription} />
           <button type="submit" disabled={savingEdit} className="btn-primary">{savingEdit ? 'Saving…' : 'Save'}</button>
         </form>
       )}
