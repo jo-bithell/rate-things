@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import type { Entity } from '../types'
+import DescriptionInput from '../components/DescriptionInput'
 import ErrorBanner from '../components/ErrorBanner'
 import ScoreInput from '../components/ScoreInput'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -156,9 +157,9 @@ export default function EntityDetailPage() {
       )}
 
       <div className="flex items-start justify-between mt-2 gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-display font-bold">{entity.name}</h1>
-          {entity.description && <p className="text-stone-500 text-sm mt-1">{entity.description}</p>}
+          {entity.description && <p className="text-stone-500 text-sm mt-1 whitespace-pre-wrap break-words">{entity.description}</p>}
           {entity.tags.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-2">
               {entity.tags.map((t) => (
@@ -197,7 +198,7 @@ export default function EntityDetailPage() {
             />
           )}
           <input value={editName} onChange={(e) => setEditName(e.target.value)} className="input-field" />
-          <input value={editDescription} onChange={(e) => setEditDescription(e.target.value)} placeholder="Description" className="input-field" />
+          <DescriptionInput value={editDescription} onChange={setEditDescription} />
           <input value={editTags} onChange={(e) => setEditTags(e.target.value)} placeholder="Tags, comma separated" className="input-field" />
           <button type="submit" disabled={savingEdit} className="btn-primary">{savingEdit ? 'Saving…' : 'Save'}</button>
         </form>

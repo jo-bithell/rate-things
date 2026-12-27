@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import type { Topic } from '../types'
+import DescriptionInput from '../components/DescriptionInput'
 import ErrorBanner from '../components/ErrorBanner'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ImagePicker from '../components/ImagePicker'
@@ -121,12 +122,7 @@ export default function TopicsPage() {
             onChange={(e) => setNewName(e.target.value)}
             className="input-field"
           />
-          <input
-            placeholder="Description (optional)"
-            value={newDescription}
-            onChange={(e) => setNewDescription(e.target.value)}
-            className="input-field"
-          />
+          <DescriptionInput value={newDescription} onChange={setNewDescription} placeholder="Description (optional)" />
           <ImagePicker file={newImage} onChange={setNewImage} />
           <div>
             <label className="flex items-center gap-2 text-sm font-semibold text-stone-700">
@@ -208,18 +204,20 @@ export default function TopicsPage() {
                     </Link>
                     {t.isPrivate && <span className="pill-tag shrink-0">🔒 Private</span>}
                   </div>
-                  {t.description && <div className="text-sm text-stone-500">{t.description}</div>}
+                  {t.description && <div className="text-sm text-stone-500 line-clamp-2 break-words">{t.description}</div>}
                   <div className="text-xs text-stone-400 mt-1">Started by {t.createdByName}</div>
                 </div>
-                <div className="relative z-10 shrink-0">
-                  <FavoriteButton
-                    topicId={t.id}
-                    topicName={t.name}
-                    isFavorite={t.isFavorite}
-                    onChange={(isFavorite) => setFavorite(t.id, isFavorite)}
-                    onError={setError}
-                  />
-                </div>
+                {t.isFavorite && (
+                  <div className="relative z-10 shrink-0">
+                    <FavoriteButton
+                      topicId={t.id}
+                      topicName={t.name}
+                      isFavorite={t.isFavorite}
+                      onChange={(isFavorite) => setFavorite(t.id, isFavorite)}
+                      onError={setError}
+                    />
+                  </div>
+                )}
               </div>
             </li>
           ))}
