@@ -175,6 +175,13 @@ export default function ListDetailPage() {
     persistOrder(ids)
   }
 
+  const removeAllEntries = () => {
+    if (!list || reordering) return
+    const count = orderedEntries.length
+    if (!confirm(`Remove ${count === 1 ? 'the only entry' : `all ${count} entries`} from "${list.name}"? This can't be undone.`)) return
+    persistOrder([])
+  }
+
   const addEntry = (entityId: string) => {
     if (reordering) return
     const ids = [...orderedEntries.map((e) => e.entityId), entityId]
@@ -261,7 +268,14 @@ export default function ListDetailPage() {
       )}
 
       <div className="mt-6">
-        <h2 className="font-display font-bold mb-3">Entries</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-display font-bold">Entries</h2>
+          {canManage && orderedEntries.length > 0 && (
+            <button onClick={removeAllEntries} disabled={reordering} className="btn-danger-link text-sm disabled:opacity-50">
+              Remove all ({orderedEntries.length})
+            </button>
+          )}
+        </div>
         {orderedEntries.length === 0 ? (
           <p className="text-stone-500 text-sm">No entries yet. Add some below.</p>
         ) : (
